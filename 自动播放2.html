@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>城郊杂物交流 · 小剧场</title>
+<style>
+:root{
+  --unread:#5E7E9E;
+  --wx-bg:#E9EDF3;
+  --wx-chat:#E9EDF3;
+  --bubble-other:#FFFFFF;
+  --bubble-me:#CBDDED;
+  --text:#23272E;
+  --text-sub:#7E8896;
+  --link:#5D7691;
+  --line:#D9E0E8;
+  --nav:#E9EDF3;
+  --green:#5E7E9E;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:#C7D0DA;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--text);overflow:hidden;display:flex;align-items:center;justify-content:center;
+}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit}
+
+/* ============ 手机外壳 ============ */
+#phone{
+  position:relative;width:100%;height:100%;max-width:430px;max-height:920px;
+  background:var(--wx-bg);overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 20px 60px rgba(0,0,0,.25);
+}
+/* 桌面端 */
+@media(min-width:520px){
+  body{padding:0;background:var(--wx-bg)}
+  #phone{
+    width:430px;height:100%;max-width:430px;max-height:none;
+    border:0;border-radius:0;box-shadow:none;
+    user-select:none;
+  }
+  #phone input,#phone textarea{user-select:text}
+}
+
+.statusbar{
+  height:32px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px 0 22px;font-size:13px;font-weight:600;background:var(--nav);z-index:20;
+}
+.statusbar .icons{display:flex;gap:6px;align-items:center;font-size:11px}
+.statusbar .icons .sbico{display:block}
+.statusbar .icons .sbbat{margin-left:2px;display:inline-flex;align-items:center;height:11px}
+.sbbat .bat-body{position:relative;width:20px;height:11px;border-radius:3px;background:#C9D0D9;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.sbbat .bat-fill{position:absolute;left:0;top:0;bottom:0;width:77%;background:#000}
+.sbbat .bat-tip{width:2px;height:4px;background:#C9D0D9;border-radius:0 2px 2px 0;margin-left:1px}
+
+/* ============ 群聊页 ============ */
+.navbar{
+  height:46px;flex:none;background:var(--nav);border-bottom:.5px solid var(--line);
+  display:flex;align-items:center;padding:0 10px;position:relative;z-index:6;
+}
+.navbar .back{font-size:22px;line-height:1;padding:4px 8px 4px 0;color:#181818}
+.navbar .back .bl{display:block;line-height:1}
+.navbar .tt{position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap}
+.navbar .tt b{font-size:16px;font-weight:600;display:block;line-height:1.25;letter-spacing:.2px}
+.navbar .tt .sub{display:block;font-size:10px;color:#8A94A2;letter-spacing:.5px;margin-top:1px}
+.navbar .right{margin-left:auto;display:flex;gap:2px;align-items:center}
+.navbar .right .more{width:28px;height:28px;display:flex;align-items:center;justify-content:center;padding:0;color:#3A4552;opacity:.7}
+.navbar .right .more svg{width:18px;height:18px;display:block}
+
+#chatlog{
+  flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 14px calc(20px + env(safe-area-inset-bottom));
+  background:var(--wx-chat);
+}
+#chatlog::-webkit-scrollbar{width:0;height:0}
+.tip{text-align:center;margin:10px 0}
+.tip span{background:#DFE8F1;color:#5F7182;font-size:11px;padding:3px 7px;border-radius:4px;line-height:1.5}
+.daystamp{text-align:center;margin:16px 0 12px}
+.daystamp:first-child{margin-top:10px}
+.daystamp span{
+  display:inline-block;background:#DFE8F1;color:#5F7182;
+  font-size:11.5px;line-height:1.6;padding:3px 9px;border-radius:4px;letter-spacing:.2px;
+}
+
+
+.row{display:flex;margin:16px 0 0;align-items:flex-start}
+.row.pop > .mid{animation:pop .7s cubic-bezier(.3,.5,.4,1) both}
+.row.pop > .ava{animation:pop .7s cubic-bezier(.3,.5,.4,1) both}
+.row.pop.cont > .ava{animation:none;opacity:1}
+.row + .row{margin-top:15px}
+.row:first-child{margin-top:8px}
+@keyframes pop{from{opacity:0}to{opacity:1}}
+/* 逐条弹出时，时间条与系统提示同样淡入 */
+.tip.reveal,.daystamp.reveal{animation:pop .3s cubic-bezier(.2,.9,.3,1.1)}
+/* “正在输入”的三点：对方要说话前先冒出来，说完就消失 */
+.row.typing{animation:none}
+.bub.typing-bub{
+  display:inline-flex;flex-direction:row;align-items:center;gap:4px;
+  padding:9px 13px;line-height:0;border-radius:7px;background:#fff;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 1px 3px rgba(0,0,0,.05);
+}
+.bub.typing-bub i{
+  width:6px;height:6px;border-radius:50%;background:#8A94A2;display:block;
+  animation:tdot 1.05s ease-in-out infinite;
+}
+.bub.typing-bub i:nth-child(2){animation-delay:.16s}
+.bub.typing-bub i:nth-child(3){animation-delay:.32s}
+/* 暂停时三点停在原地，不再跳动 */
+#phone.paused .bub.typing-bub i{animation-play-state:paused}
+@keyframes tdot{
+  0%,60%,100%{opacity:.45;transform:translateY(0)}
+  30%{opacity:1;transform:translateY(-2px)}
+}
+.ava{width:40px;height:40px;border-radius:4px;flex:none;position:relative;
+  display:flex;align-items:flex-end;justify-content:center;font-size:11px;color:#fff;font-weight:600;
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.05);
+  background-size:cover;background-position:center;background-repeat:no-repeat}
+/* 有图的时候不挂 filter：Safari 里 filter 叠在带圆角的图片上会让头像反复重绘，看起来就在闪 */
+.ava:not(.has-img){filter:saturate(.82)}
+.ava.has-img span{display:none}
+.ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;border-radius:inherit}
+.mid{max-width:76%;display:flex;flex-direction:column;min-width:0}
+.mname{font-size:11px;color:#8A94A2;letter-spacing:.3px;margin:0 0 5px 2px;line-height:1}
+.bub{
+  padding:7px 12px;border-radius:7px;font-size:15px;line-height:1.46;
+  background:#fff;position:relative;word-break:break-word;
+  display:flex;flex-direction:column;justify-content:center;
+  box-shadow:0 1px 1px rgba(36,48,64,.035);
+}
+.row.other .mid{margin-left:10px}
+.bub .line{display:block}
+
+.interlude{margin:24px 0 6px;text-align:center}
+.interlude .quiet{font-size:11px;color:#97A1AE;letter-spacing:1.2px;margin:0 0 9px}
+.aside-link{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:9px 14px;border-radius:9px;background:#FBFDFF;border:.5px solid #D9E4EF;
+  color:#4E6D8B;font-size:12.5px;letter-spacing:.3px;
+  box-shadow:0 1px 3px rgba(64,84,105,.06);
+}
+.aside-link:active{background:#F1F6FA}
+.aside-link b{font-weight:400;font-size:13px;transform:translateY(-1px)}
+
+
+#aside{
+  position:absolute;inset:32px 0 0;z-index:30;background:var(--wx-bg);
+  display:none;flex-direction:column;
+}
+#aside.on{display:flex;animation:fade .25s ease}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+#aside .navbar .tt b{font-size:15.5px}
+#aside .navbar .tt .sub{font-size:10px}
+.aside-body{flex:1;overflow-y:auto;padding:14px 14px 28px}
+.aside-body::-webkit-scrollbar{width:0;height:0}
+.aside-lead{
+  margin:4px 2px 14px;font-size:12px;color:#8A94A2;letter-spacing:.4px;line-height:1.7;
+}
+.person-card{
+  background:#FBFDFF;border:.5px solid #DFE8F1;border-radius:10px;
+  padding:14px 14px 4px;margin:0 0 12px;
+  box-shadow:0 1px 4px rgba(48,66,86,.045);
+}
+.pc-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pc-head .ava{width:34px;height:34px;font-size:10px}
+.pc-head .who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pc-head .who b{font-size:14px;font-weight:600;color:#2C3542;letter-spacing:.2px}
+.pc-head .who span{font-size:10.5px;color:#98A4B1;letter-spacing:.5px}
+.pc-text{font-size:13.5px;line-height:1.82;color:#404A56;letter-spacing:.15px}
+.pc-text p{margin:0 0 8px}
+.pc-text p:last-child{margin-bottom:10px}
+.pc-quote{
+  margin:0 0 10px;padding-left:9px;border-left:2px solid #D7E3EE;
+  color:#5E7386;font-size:12.5px;line-height:1.7;
+}
+.aside-note{
+  text-align:center;font-size:11px;color:#97A1AE;letter-spacing:1.4px;
+  margin:16px 0 4px;line-height:1.8;
+}
+
+/* 轻提示 */
+#toast{
+  position:absolute;left:50%;bottom:26px;transform:translateX(-50%) translateY(4px);
+  max-width:80%;padding:8px 13px;border-radius:7px;background:rgba(36,46,58,.82);
+  color:#fff;font-size:12px;line-height:1.5;letter-spacing:.3px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:50;white-space:nowrap;
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="phone">
+  <!-- ============ 状态栏 ============ -->
+  <div class="statusbar">
+    <span>15:20</span>
+    <span class="icons">
+      <svg class="sbico" viewBox="0 0.5 18 11.5" width="17" height="11" preserveAspectRatio="none" aria-label="信号">
+        <rect x="0" y="8" width="3" height="4" rx="0.6" fill="currentColor"/>
+        <rect x="4.5" y="5.5" width="3" height="6.5" rx="0.6" fill="currentColor"/>
+        <rect x="9" y="3" width="3" height="9" rx="0.6" fill="currentColor"/>
+        <rect x="13.5" y="0.5" width="3" height="11.5" rx="0.6" fill="currentColor"/>
+      </svg>
+      <svg class="sbico" viewBox="0 2.1 16 9.5" width="16" height="11" preserveAspectRatio="none" aria-label="WiFi">
+        <path d="M8 2.2c2.7 0 5.2 1 7 2.8l-1.4 1.4A7.9 7.9 0 0 0 8 4.1 7.9 7.9 0 0 0 2.4 6.4L1 5C2.8 3.2 5.3 2.2 8 2.2Z" fill="currentColor"/>
+        <path d="M8 5.6c1.7 0 3.3.7 4.5 1.9l-1.5 1.5A4.1 4.1 0 0 0 8 7.5c-1.1 0-2.2.4-3 1.5L3.5 7.5A6.3 6.3 0 0 1 8 5.6Z" fill="currentColor"/>
+        <path d="M8 8.8c.8 0 1.5.3 2 .9L8 11.6 6 9.7c.5-.6 1.2-.9 2-.9Z" fill="currentColor"/>
+      </svg>
+      <span class="sbbat" aria-label="电量">
+        <span class="bat-body"><span class="bat-fill"></span></span>
+        <span class="bat-tip"></span>
+      </span>
+    </span>
+  </div>
+
+  <!-- ============ 群聊页 ============ -->
+  <section id="chat" style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <div class="navbar">
+      <button class="back" type="button" aria-label="返回"><span class="bl">‹</span></button>
+      <div class="tt"><b>群聊（5）</b></div>
+      <div class="right"><button class="more" type="button" aria-label="群聊信息"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6.5" cy="12" r="2.15"/><circle cx="12" cy="12" r="2.15"/><circle cx="17.5" cy="12" r="2.15"/></svg></button></div>
+    </div>
+
+    <div id="chatlog">
+      <div class="daystamp"><span>12月1日 13:47</span></div>
+      <div class="tip"><span>SRE-Norton邀请诺顿、枭徒、罗纳德、暖黄线条加入了群聊</span></div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">这下人到齐了，我先说下目前的情况吧</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">不知什么原因，我们一起来到了她的世界</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">我刚刚四处检查了一下，这里和我记忆中完全一致</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">也许是我和她的世界观相近，所以你们都“降落”在我的训练室里</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line"></span>这段时间就委屈大家挤一挤了，我这里还有赞助商提供的备用机，你们先拿去用，方便联系</div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">真有趣，只用动动手指就能传递讯息</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">有点、不适应，再教教@我</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">看着倒是挺花哨的，我们那边完全没有这种玩意儿</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">有什么不会的都可以来问我，千万别乱碰陌生的功能</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">[转发了一条新闻]</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">嘿，你们快看！这新闻上的人是枭徒吧？@枭徒</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">哦？的确是我，这是怎么回事？</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(－ω－)</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line"></span>也许这代表…我们还保留着原本世界的身份</div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">嗯，我也还是SRE战队的选手</span></div>
+        </div>
+      </div>
+
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">帮我看看，剧院还在不在？@暖黄线条</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">[转发了一条新闻]</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">呵…还好，差点以为又要白手起家了</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">所以，我们、还是原本的自己？</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">是的，不仅如此…</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">在其他人眼里，我们本就是属于这里的人</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(・◇・)？</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(° ー °〃)</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">抱歉、这东西x不受我控制</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(一_一)</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">话说，既然到了这儿，是不是能见到她了</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">好期待能和她说说话，哪怕只是远远的看一眼…</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">怎么？这就按耐不住了</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">别冲动、贸然靠近会/吓到她的</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(￢w￢)</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">没错，我们得想个合适的方式，不能太冒失</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">分寸？说得轻巧，机会可不等人</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">急于求成、才更容易出错，但愿y某人明白这点</span></div>
+        </div>
+      </div>
+
+      <div class="tip"><span>SRE-Norton开启了全员禁言</span></div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">行了，都冷静一下</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">再吵下去，没收手机</span></div>
+        </div>
+      </div>
+
+      <div class="tip"><span>SRE-Norton关闭了全员禁言</span></div>
+        <div class="daystamp"><span>12月1日 14:23</span></div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(╥﹏╥)</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">……</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">啧，知道了</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">好了，收敛就是</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">我倒是有个提议，各位要不要听听</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">嗯哼？</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">我们可以用网友的身份接近她，既能保持合适的距离，又不容易暴露异样</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">算是给所有人一个公平竞争的开端</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">至于她会选谁…就全凭我们的个人本事了</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">这提议倒是不错</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">我也同意</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(≖‿≖)✧</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">有意思，倒有点像角色扮演</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">既然好戏开场，主演肯定非我莫属</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">哦？口气真不小</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">我也勉强同意吧</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">那就说好啦</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">嗯，最好不要让她知道我们的关系</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">机会难得、认真对待(｀⌒´ )</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="xiaotu" style="background:#5D6A73"></div>
+        <div class="mid">
+          <div class="mname"><span>枭徒</span></div>
+          <div class="bub"><span class="line">呵呵…走着瞧吧，最后的赢家一定是我</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="ronald" style="background:#8A94A6"></div>
+        <div class="mid">
+          <div class="mname"><span>罗纳德</span></div>
+          <div class="bub"><span class="line">别得意，是我才对</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="SRE-Norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>SRE-Norton</span></div>
+          <div class="bub"><span class="line">怎么看也是我的机会更大吧？</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="jinmao" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>暖黄线条</span></div>
+          <div class="bub"><span class="line">小狗必胜，小狗必胜(◠ᴥ◠)</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">(ﾒ｀ﾛ´)我、的、</span></div>
+        </div>
+      </div>
+
+      <div class="row other">
+        <div class="ava" data-who="norton" style="background:#73808B"></div>
+        <div class="mid">
+          <div class="mname"><span>诺顿</span></div>
+          <div class="bub"><span class="line">……</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+(function(){
+  var AVATARS={
+    norton:'诺顿.jpg',
+    ronald:'罗纳德.png',
+    xiaotu:'枭徒.jpg',
+    'SRE-Norton':'sre.png',
+    jinmao:'小狗.png',
+  };
+
+
+  var preloads=[];
+  Object.keys(AVATARS).forEach(function(k){
+    var u=AVATARS[k]; if(!u) return;
+    var im=new Image(); im.decoding='sync'; im.src=u;
+    preloads.push(im.decode?im.decode().catch(function(){}):Promise.resolve());
+  });
+
+
+  function paintAvatars(root){
+    (root||document).querySelectorAll('.ava[data-who]').forEach(function(box){
+      var who=box.getAttribute('data-who');
+      var url=AVATARS[who];
+      if(!url) return;
+      if(box.getAttribute('data-src')===url) return;
+      box.setAttribute('data-src',url);
+      box.style.backgroundImage='url("'+url.replace(/"/g,'%22')+'")';
+
+      box.style.backgroundSize='cover';
+      box.style.backgroundPosition='center';
+      box.style.backgroundRepeat='no-repeat';
+      box.classList.add('has-img');
+      var probe=new Image();
+      probe.onerror=function(){ box.classList.remove('has-img'); };
+      probe.src=url;
+    });
+  }
+
+  var toastTimer=0;
+  function toast(text){
+    var t=document.getElementById('toast');
+    if(!t) return;
+    t.textContent=text;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){t.classList.remove('on');},1600);
+  }
+
+  var aside=document.getElementById('aside');
+  var chatlog=document.getElementById('chatlog');
+
+
+  var asideLink=document.getElementById('asideLink');
+  if(asideLink&&aside){
+    asideLink.addEventListener('click',function(){
+      aside.classList.add('on');
+      var body=aside.querySelector('.aside-body');
+      if(body) body.scrollTop=0;
+    });
+  }
+
+  var asideBack=document.getElementById('asideBack');
+  if(asideBack&&aside){
+    asideBack.addEventListener('click',function(){
+      aside.classList.remove('on');
+    });
+  }
+
+  var back=document.querySelector('#chat .back');
+  if(back) back.addEventListener('click',function(){
+    toast(' ');
+  });
+
+  /* 等所有头像解码完再统一挂上去；解码失败也照常挂，只是走 onerror 退回字块 */
+  Promise.all(preloads).then(function(){ paintAvatars(); }, function(){ paintAvatars(); });
+
+
+  /* ============ 逐条弹出 ============ */
+  var queue=[];
+  if(chatlog){
+    queue=Array.prototype.slice.call(chatlog.children);
+    queue.forEach(function(el){ el.style.display='none'; });
+  }
+  var qIndex=0, qDone=false, typingEl=null, pendingEl=null;
+  var paused=false;
+
+  /* 暂停计时器 */
+  var sId=null, sFn=null, sEnd=0, sLeft=0;
+  function later(fn, ms){
+    sFn=fn; sLeft=ms; sEnd=Date.now()+ms;
+    sId=setTimeout(function(){ sId=null; sFn=null; sLeft=0; fn(); }, ms);
+  }
+  function holdTimer(){
+    if(sId){ clearTimeout(sId); sId=null; sLeft=Math.max(sEnd-Date.now(),0); }
+  }
+  function resumeTimer(){
+    if(!sId&&sFn) later(sFn, Math.max(sLeft,80));
+  }
+
+  function isSoft(el){ return el.classList.contains('daystamp')||el.classList.contains('tip'); }
+  function lenOf(el){ return (el.textContent||'').trim().length; }
+
+  /* 这条消息显示完之后，隔多久再来下一条 */
+  /*
+     T_TYPING：三个点跳多久，之后消息才出现
+     T_GAP   ：消息出现后，隔多久轮到下一条
+     T_SOFT  ：日期条 / 系统提示 停留多久
+     一条消息的间隔  T_TYPING + T_GAP */
+  var T_TYPING=1000, T_GAP=950, T_SOFT=1900;
+  function gapOf(el){ return isSoft(el)?T_SOFT:T_GAP; }
+  function typingOf(el){ return isSoft(el)?0:T_TYPING; }
+
+
+  var typingRows={};
+
+  function typingRowFor(el){
+    var src=el.querySelector('.ava');
+    var who=src?src.getAttribute('data-who'):'';
+    var key=who||'x';
+    if(typingRows[key]) return typingRows[key];
+
+    var row=document.createElement('div');
+    row.className='row other typing';
+    row.style.display='none';
+
+    var ava=document.createElement('div');
+    ava.className='ava';
+    if(src){
+      ava.style.background=src.style.background||'#73808B';
+
+      if(who) ava.setAttribute('data-who', who);
+    }
+
+    var mid=document.createElement('div'); mid.className='mid';
+    var bub=document.createElement('div'); bub.className='bub typing-bub';
+    bub.innerHTML='<i></i><i></i><i></i>';
+    mid.appendChild(bub);
+    row.appendChild(ava); row.appendChild(mid);
+
+    typingRows[key]=row;
+    return row;
+  }
+
+  function showTyping(el){
+    var row=typingRowFor(el);
+
+    if(row.parentNode!==chatlog||row.nextSibling!==el) chatlog.insertBefore(row, el);
+    paintAvatars(row);
+    row.style.display='';
+    var bb=row.querySelector('.typing-bub');
+    if(bb){ bb.style.animation='none'; void bb.offsetHeight; bb.style.animation='pop .2s ease-out'; }
+    typingEl=row;
+    chatlog.scrollTop=chatlog.scrollHeight;
+  }
+  function hideTyping(){
+    if(typingEl){ typingEl.style.display='none'; typingEl=null; }
+  }
+
+  var lastWho='';
+  function push(el){
+    if(isSoft(el)) el.classList.add('reveal');
+    el.style.display='';
+    if(!el.classList.contains('typing')){
+      el.classList.add('pop');
+      var av=el.querySelector('.ava');
+      var who=av?(av.getAttribute('data-who')||''):'';
+      if(who&&who===lastWho) el.classList.add('cont');   /* 同一个人接着说话，头像不动 */
+      lastWho=who;
+    }
+    chatlog.scrollTop=chatlog.scrollHeight;
+  }
+
+  function revealNext(){
+    if(!chatlog||qIndex>=queue.length){ qDone=true; hideTyping(); return; }
+    var el=queue[qIndex++];
+    var wait=typingOf(el);
+
+    if(wait>0){
+      pendingEl=el;
+      showTyping(el);
+      later(function(){
+        hideTyping();
+        pendingEl=null;
+        if(qDone) return;
+        push(el);
+        later(revealNext, gapOf(el));
+      }, wait);
+    }else{
+      push(el);
+      later(revealNext, gapOf(el));
+    }
+  }
+
+  function revealAll(){
+    if(!chatlog||qDone) return;
+    qDone=true; clearTimeout(sId); sId=null; sFn=null; hideTyping();
+    /* 正在“输入”的那条也要放出来，别把它落下 */
+    if(pendingEl){ pendingEl.style.display=''; pendingEl=null; }
+    for(;qIndex<queue.length;qIndex++) queue[qIndex].style.display='';
+    chatlog.scrollTop=chatlog.scrollHeight;
+    setPaused(false, true);
+  }
+
+
+  if(chatlog){
+    var dX=0,dY=0;
+    chatlog.addEventListener('pointerdown',function(e){ dX=e.clientX; dY=e.clientY; });
+    chatlog.addEventListener('pointerup',function(e){
+      if(paused||qDone) return;
+      if(Math.abs(e.clientX-dX)<12&&Math.abs(e.clientY-dY)<12) revealAll();
+    });
+  }
+
+  /* ============ 右上角播放 / 暂停 ============ */
+  var btnPlay=document.querySelector('.navbar .right .more');
+
+  function setPaused(v, silent){
+    if(qDone) v=false;
+    paused=v;
+    document.getElementById('phone').classList.toggle('paused', v);
+    if(btnPlay){
+      btnPlay.setAttribute('aria-label', v?'播放':'暂停');
+      btnPlay.setAttribute('title', v?'播放（空格键也能切换）':'暂停（空格键也能切换）');
+    }
+    if(v){ holdTimer(); } else { resumeTimer(); }
+  }
+
+  if(btnPlay) btnPlay.addEventListener('click', function(){ setPaused(!paused); });
+
+  /* 电脑端：空格键同样可以播放 / 暂停 */
+  document.addEventListener('keydown', function(e){
+    if(e.code!=='Space'&&e.key!==' '&&e.keyCode!==32) return;
+    var t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return;
+    e.preventDefault();
+    if(e.repeat||qDone) return;
+    setPaused(!paused);
+  });
+
+
+  if(chatlog){
+    while(qIndex<queue.length&&isSoft(queue[qIndex])) push(queue[qIndex++]);
+  }
+  later(revealNext, 500);
+  setPaused(true, true);
+})();
+</script>
+</body>
+</html>
+
+
